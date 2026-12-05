@@ -126,18 +126,21 @@ JWT_EXPIRE_MINUTES = read_number_setting("JWT_EXPIRE_MINUTES")
 FRONTEND_ORIGIN = read_setting("FRONTEND_ORIGIN")
 PASSWORD_MIN_LENGTH = read_number_setting("PASSWORD_MIN_LENGTH")
 CURRENCY_LABEL = read_setting("CURRENCY_LABEL")
-LOG_FILE_PATH = read_setting("LOG_FILE_PATH")          # new in Phase 3
-REPORT_FOLDER = read_setting("REPORT_FOLDER")          # new in Phase 3
-SETUP_KEY = os.getenv("SUPERADMIN_SETUP_KEY")          # optional
+LOG_FILE_PATH = read_setting("LOG_FILE_PATH")         
+REPORT_FOLDER = read_setting("REPORT_FOLDER")          
+SETUP_KEY = os.getenv("SUPERADMIN_SETUP_KEY")          
 
 # Make sure the log folder and the report folder exist.
-try:
-    os.makedirs(REPORT_FOLDER, exist_ok=True)
-    log_folder = os.path.dirname(LOG_FILE_PATH)
-    if log_folder != "":
-        os.makedirs(log_folder, exist_ok=True)
-except OSError:
-    raise RuntimeError("Could not create the log folder or report folder. Check LOG_FILE_PATH and REPORT_FOLDER.")
+if os.getenv("VERCEL"):
+    LOG_FILE_PATH = "/tmp/shelfspace/logs/app.log"
+    REPORT_FOLDER = "/tmp/shelfspace/reports"
+
+else:
+    LOG_FILE_PATH = "logs/app.log"
+    REPORT_FOLDER = "reports"
+
+os.makedirs(os.path.dirname(LOG_FILE_PATH), exist_ok=True)
+os.makedirs(REPORT_FOLDER, exist_ok=True)
 
 # 4. MONGODB CONNECTION, COLLECTIONS AND INDEXES
 
