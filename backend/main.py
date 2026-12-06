@@ -671,14 +671,21 @@ class Member(User):
 
 class Librarian(User):
     # INHERITANCE: a Librarian has ONE library and needs approval first.
+        
     def __init__(self, user_id, name, email, phone, password_hash, status, token_version,
-                 library_id, employee_id):
+                 library_id, employee_id, requested_library_id=None):
         super().__init__(user_id, name, email, phone, password_hash, status, token_version)
         self.__library_id = library_id          # ASSOCIATION: Librarian -> Library
         self.__employee_id = employee_id
+        # The library code typed in the application. It is only a request.
+        # The real library_id is set when the SuperAdmin approves.
+        self.__requested_library_id = requested_library_id
 
     def get_library_id(self):
         return self.__library_id
+
+    def get_requested_library_id(self):
+        return self.__requested_library_id
 
     def get_role(self):
         return ROLE_LIBRARIAN
@@ -703,10 +710,15 @@ class Librarian(User):
             raise AppError("Your librarian application was rejected.", 403)
         super().check_account_status()
 
-    def approve(self):
+    def approve(self, library_id):
+        # Approving and assigning happen together, so an approved librarian
+        # never waits without a library.
         if self.get_status() != STATUS_PENDING:
             raise AppError("Only pending applications can be approved", 400)
+        if library_id is None or str(library_id).strip() == "":
+            raise AppError("Please choose a library for this librarian", 400)
         self.set_status(STATUS_ACTIVE)
+        self.__library_id = library_id
 
     def reject(self):
         if self.get_status() != STATUS_PENDING:
@@ -723,6 +735,7 @@ class Librarian(User):
         data = super().to_dict()
         data["library_id"] = self.__library_id
         data["employee_id"] = self.__employee_id
+        data["requested_library_id"] = self.__requested_library_id
         return data
 
 
@@ -1709,7 +1722,8 @@ def make_user(doc):
                       doc.get("member_id", ""))
     elif role == ROLE_LIBRARIAN:
         return Librarian(user_id, name, email, phone, password_hash, status, token_version,
-                         doc.get("library_id"), doc.get("employee_id", ""))
+                         doc.get("library_id"), doc.get("employee_id", ""),
+                         doc.get("requested_library_id"))
     elif role == ROLE_SUPERADMIN:
         return SuperAdmin(user_id, name, email, phone, password_hash, status, token_version,
                           doc.get("admin_id", ""))
@@ -2082,6 +2096,7 @@ class LibrarianApplyRequest(BaseModel):
     email: str
     password: str
     employee_id: str
+    library_code: str
     phone: str = None
 
 
@@ -2121,6 +2136,11 @@ class LibraryUpdateRequest(BaseModel):
 
 class AssignLibraryRequest(BaseModel):
     library_id: str
+
+
+class ApproveLibrarianRequest(BaseModel):
+    # Optional. If it is empty, the library the librarian applied for is used.
+    library_id: str = None
 
 
 class UserStatusRequest(BaseModel):
@@ -2427,11 +2447,26 @@ def register_member(data: MemberRegisterRequest):
 
 @app.post("/auth/apply/librarian")
 def apply_librarian(data: LibrarianApplyRequest):
-    librarian = Librarian(get_next_id(PREFIX_USER), clean_text(data.name, "Name"), check_email(data.email),
+    email = check_email(data.email)
+    if not email.endswith(MEMBER_EMAIL_ENDING):
+        raise AppError("Librarians must apply with a Gmail address", 400)
+
+    # The library code must belong to a real, active library.
+    library_code = clean_text(data.library_code, "Library code").upper()
+    library_doc = libraries_col.find_one({"library_code": library_code})
+    if library_doc is None:
+        raise AppError("Invalid library code. Please ask your library for the correct code.", 400)
+    library = make_library(library_doc)
+    if not library.is_active():
+        raise AppError("This library is not active right now", 400)
+
+    # library_id stays None until the SuperAdmin approves.
+    librarian = Librarian(get_next_id(PREFIX_USER), clean_text(data.name, "Name"), email,
                           clean_phone(data.phone), make_password_hash(data.password), STATUS_PENDING, 0,
-                          None, clean_text(data.employee_id, "Employee ID"))
+                          None, clean_text(data.employee_id, "Employee ID"), library.get_library_id())
     librarian.save_new()
-    log_activity(librarian.get_user_id(), "-", "LIBRARIAN_APPLIED", "application is waiting for approval")
+    log_activity(librarian.get_user_id(), library.get_library_id(), "LIBRARIAN_APPLIED",
+                 "application is waiting for approval")
     return {"message": "Application submitted. Please wait for SuperAdmin approval.",
             "data": librarian.to_dict()}
 
@@ -2644,13 +2679,31 @@ def list_pending_librarians(current_user: User = Depends(get_current_user)):
 
 
 @app.post("/librarians/{user_id}/approve")
-def approve_librarian(user_id: str, current_user: User = Depends(get_current_user)):
+def approve_librarian(user_id: str, data: ApproveLibrarianRequest = None,
+                      current_user: User = Depends(get_current_user)):
     need_role(current_user, ROLE_SUPERADMIN)
     librarian = find_librarian(user_id)
-    librarian.approve()
+
+    # Use the library chosen by the SuperAdmin. If none was chosen,
+    # use the library the librarian applied for.
+    chosen_id = None
+    if data is not None and data.library_id is not None and data.library_id.strip() != "":
+        chosen_id = data.library_id.strip()
+    else:
+        chosen_id = librarian.get_requested_library_id()
+    if chosen_id is None:
+        raise AppError("Please choose a library for this librarian", 400)
+
+    library = find_library(chosen_id)
+    if not library.is_active():
+        raise AppError("This library is not active. Activate it first or choose another library.", 400)
+
+    librarian.approve(library.get_library_id())
     librarian.save_changes()
-    log_activity(current_user.get_user_id(), "-", "LIBRARIAN_APPROVED", user_id)
-    return {"message": "Librarian approved", "data": librarian.to_dict()}
+    log_activity(current_user.get_user_id(), library.get_library_id(), "LIBRARIAN_APPROVED",
+                 user_id + " assigned to " + library.get_library_id())
+    return {"message": "Librarian approved and assigned to " + library.get_library_id(),
+            "data": librarian.to_dict()}
 
 
 @app.post("/librarians/{user_id}/reject")
@@ -2668,6 +2721,8 @@ def assign_librarian(user_id: str, data: AssignLibraryRequest, current_user: Use
     need_role(current_user, ROLE_SUPERADMIN)
     librarian = find_librarian(user_id)
     library = find_library(data.library_id.strip())
+    if not library.is_active():
+        raise AppError("This library is not active. Activate it first or choose another library.", 400)
     librarian.assign_library(library.get_library_id())
     librarian.save_changes()
     log_activity(current_user.get_user_id(), library.get_library_id(), "LIBRARIAN_ASSIGNED", user_id)
