@@ -671,7 +671,7 @@ class Member(User):
 
 class Librarian(User):
     # INHERITANCE: a Librarian has ONE library and needs approval first.
-        
+
     def __init__(self, user_id, name, email, phone, password_hash, status, token_version,
                  library_id, employee_id, requested_library_id=None):
         super().__init__(user_id, name, email, phone, password_hash, status, token_version)
@@ -1188,6 +1188,9 @@ class Fine:
     def get_fine_id(self):
         return self.__fine_id
 
+    def get_user_id(self):
+        return self.__user_id
+
     def get_library_id(self):
         return self.__library_id
 
@@ -1417,6 +1420,8 @@ class Receipt:
         page += "<div class='no-print'><button onclick='window.print()'>Print receipt</button></div>"
         page += "</div></body></html>"
         return page
+
+# 12. OOP CLASSES - RECOMMENDATIONS AND REPORTS 
 
 # 12. OOP CLASSES - RECOMMENDATIONS AND REPORTS 
 
@@ -2056,12 +2061,14 @@ def record_payment(fine, librarian, amount, method):
     old_status = fine.get_status()
     old_date = fine.get_last_payment_date()
 
-    fine.add_payment(amount, now)       # checks the amount and updates the object
-    fine.save_payment(old_paid)         # saves the fine safely
+    fine.add_payment(amount, now)       # checks the amount and updates the object (memory only)
 
+    # Build the payment BEFORE saving anything, so a coding mistake can never leave half-saved data.
     payment = Payment(payment_id, receipt_number, fine.get_fine_id(), fine.get_user_id(),
                       fine.get_library_id(), amount, now, method, librarian.get_user_id(),
                       PAYMENT_COMPLETED, fine.get_outstanding())
+
+    fine.save_payment(old_paid)         # saves the fine safely
     try:
         payment.save_new()
     except PyMongoError:
