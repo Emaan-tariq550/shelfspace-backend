@@ -2431,6 +2431,37 @@ def record_to_dict(doc):
 
 # 18. ROUTES - AUTHENTICATION
 
+@app.post("/auth/login")
+def login_user(data: LoginRequest):
+    email = check_email(data.email)
+
+    user_doc = users_col.find_one({"email": email})
+
+    if user_doc is None:
+        raise AppError("Incorrect email or password", 401)
+
+    user = make_user(user_doc)
+
+    user.login(data.password)
+
+    token = create_token(user)
+
+    log_activity(
+        user.get_user_id(),
+        "-",
+        "USER_LOGIN",
+        "User logged in successfully"
+    )
+
+    return {
+        "message": "Login successful",
+        "data": {
+            "token": token,
+            "user": user.to_dict()
+        }
+    }
+
+
 @app.post("/auth/setup-superadmin")
 def setup_superadmin(data: SetupSuperAdminRequest):
     if SETUP_KEY is None or SETUP_KEY.strip() == "":
