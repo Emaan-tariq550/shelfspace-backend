@@ -23,11 +23,7 @@ export function AuthProvider({ children }) {
     }
     getMyProfile()
       .then((response) => setUser(response.data.data))
-      .catch((error) => {
-        // Keep the login if the server is only slow or offline.
-        const status = error.response?.status;
-        if (status === 401 || status === 403) localStorage.removeItem("token");
-      })
+      .catch(() => localStorage.removeItem("token"))
       .finally(() => setLoading(false));
   }, []);
 

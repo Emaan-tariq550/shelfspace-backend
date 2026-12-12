@@ -99,7 +99,6 @@ class AppError(Exception):
         self.message = message
         self.status_code = status_code
 
-
 # 3. SETTINGS (all values come from the .env file)
 
 load_dotenv()
@@ -124,18 +123,36 @@ MONGO_URI = read_setting("MONGO_URI")
 DB_NAME = read_setting("DB_NAME")
 JWT_SECRET = read_setting("JWT_SECRET")
 JWT_EXPIRE_MINUTES = read_number_setting("JWT_EXPIRE_MINUTES")
-FRONTEND_ORIGIN = read_setting("FRONTEND_ORIGIN").rstrip("/")
+FRONTEND_ORIGIN = read_setting("FRONTEND_ORIGIN")
+
+# CORS compares the browser's Origin header exactly. Remove trailing slashes
+# and allow a comma-separated list so Vercel preview and local URLs can work.
+FRONTEND_ORIGINS = [
+    origin.strip().rstrip("/")
+    for origin in FRONTEND_ORIGIN.split(",")
+    if origin.strip()
+]
+FRONTEND_ORIGINS.extend([
+    "https://shelfspace-frontend-jnsz-n1lp3gf9d-emaan-tariq550s-projects.vercel.app",
+    "https://shelfspace-frontend-jnsz.vercel.app",
+    "http://localhost:5173",
+    "http://localhost:4173",
+])
+FRONTEND_ORIGINS = list(dict.fromkeys(FRONTEND_ORIGINS))
 PASSWORD_MIN_LENGTH = read_number_setting("PASSWORD_MIN_LENGTH")
 CURRENCY_LABEL = read_setting("CURRENCY_LABEL")
-SETUP_KEY = os.getenv("SUPERADMIN_SETUP_KEY")
+LOG_FILE_PATH = read_setting("LOG_FILE_PATH")         
+REPORT_FOLDER = read_setting("REPORT_FOLDER")          
+SETUP_KEY = os.getenv("SUPERADMIN_SETUP_KEY")          
 
-# Vercel serverless storage
+# Make sure the log folder and the report folder exist.
 if os.getenv("VERCEL"):
     LOG_FILE_PATH = "/tmp/shelfspace/logs/app.log"
     REPORT_FOLDER = "/tmp/shelfspace/reports"
+
 else:
-    LOG_FILE_PATH = os.getenv("LOG_FILE_PATH", "logs/app.log")
-    REPORT_FOLDER = os.getenv("REPORT_FOLDER", "reports")
+    LOG_FILE_PATH = "logs/app.log"
+    REPORT_FOLDER = "reports"
 
 os.makedirs(os.path.dirname(LOG_FILE_PATH), exist_ok=True)
 os.makedirs(REPORT_FOLDER, exist_ok=True)
@@ -2236,9 +2253,27 @@ class ReportExportRequest(BaseModel):
 
 app = FastAPI(title="ShelfSpace API")
 
+
+@app.get("/")
+def api_home():
+    return {"message": "ShelfSpace API is running", "docs": "/docs", "health": "/health"}
+
+
+@app.get("/health")
+def health_check():
+    try:
+        client.admin.command("ping")
+        return {"status": "ok", "database": "connected"}
+    except PyMongoError:
+        return JSONResponse(
+            status_code=503,
+            content={"status": "error", "database": "unavailable"},
+        )
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[FRONTEND_ORIGIN],
+    allow_origins=FRONTEND_ORIGINS,
     allow_methods=["*"],
     allow_headers=["*"],
 )

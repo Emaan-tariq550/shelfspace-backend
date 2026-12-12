@@ -1,7 +1,13 @@
 import axios from "axios";
 
+const API_URL = (
+  import.meta.env.VITE_API_URL ||
+  "https://shelfspace-backend-cdet-q261t3mbg-emaan-tariq550s-projects.vercel.app"
+).replace(/\/+$/, "");
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || "https://shelfspace-backend-cdet.vercel.app",
+  baseURL: API_URL,
+  timeout: 20000,
 });
 
 api.interceptors.request.use((config) => {
@@ -40,7 +46,7 @@ export function getErrorMessage(error) {
     return "The database is not available right now. Please try again later.";
   }
   if (status === 422 && data && data.fields) {
-    return "Please check these fields: " + data.fields.join(", ").replaceAll("_", " ");
+    return "Please check these fields: " + data.fields.join(", ");
   }
   if (data && data.message) {
     return data.message;
