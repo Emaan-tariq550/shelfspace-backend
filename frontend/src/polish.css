@@ -143,3 +143,34 @@
     flex: 1 1 100%;
   }
 }
+
+/* ---------- mobile: side menu must fit the visible screen ---------- */
+@media (max-width: 900px) {
+  .sidebar {
+    /* 100vh is taller than the visible area on phones (browser address bar),
+       which pushed Logout off the screen. top/bottom: 0 gives the right height. */
+    height: auto;
+    width: min(280px, 85vw);
+    padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+    overscroll-behavior: contain;
+  }
+
+  .sidebar > * {
+    flex-shrink: 0;
+  }
+
+  .role-chip {
+    margin: 10px 8px 12px;
+  }
+
+  .side-link {
+    padding: 9px 14px;
+  }
+}
+
+/* Popups also follow the visible height on phones. */
+@supports (height: 1dvh) {
+  .modal {
+    max-height: 90dvh;
+  }
+}
