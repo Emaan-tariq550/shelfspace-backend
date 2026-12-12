@@ -123,21 +123,19 @@ MONGO_URI = read_setting("MONGO_URI")
 DB_NAME = read_setting("DB_NAME")
 JWT_SECRET = read_setting("JWT_SECRET")
 JWT_EXPIRE_MINUTES = read_number_setting("JWT_EXPIRE_MINUTES")
-FRONTEND_ORIGIN = read_setting("FRONTEND_ORIGIN")
+FRONTEND_ORIGIN = read_setting("FRONTEND_ORIGIN").rstrip("/")
 PASSWORD_MIN_LENGTH = read_number_setting("PASSWORD_MIN_LENGTH")
 CURRENCY_LABEL = read_setting("CURRENCY_LABEL")
-LOG_FILE_PATH = read_setting("LOG_FILE_PATH")         
-REPORT_FOLDER = read_setting("REPORT_FOLDER")          
-SETUP_KEY = os.getenv("SUPERADMIN_SETUP_KEY")          
+SETUP_KEY = os.getenv("SUPERADMIN_SETUP_KEY")
 
-# Make sure the log folder and the report folder exist.
+# Vercel serverless functions can write only to /tmp.
+# These paths are local defaults and are not required environment variables.
 if os.getenv("VERCEL"):
     LOG_FILE_PATH = "/tmp/shelfspace/logs/app.log"
     REPORT_FOLDER = "/tmp/shelfspace/reports"
-
 else:
-    LOG_FILE_PATH = "logs/app.log"
-    REPORT_FOLDER = "reports"
+    LOG_FILE_PATH = os.getenv("LOG_FILE_PATH", "logs/app.log")
+    REPORT_FOLDER = os.getenv("REPORT_FOLDER", "reports")
 
 os.makedirs(os.path.dirname(LOG_FILE_PATH), exist_ok=True)
 os.makedirs(REPORT_FOLDER, exist_ok=True)
