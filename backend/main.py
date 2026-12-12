@@ -99,6 +99,7 @@ class AppError(Exception):
         self.message = message
         self.status_code = status_code
 
+
 # 3. SETTINGS (all values come from the .env file)
 
 load_dotenv()
@@ -128,8 +129,7 @@ PASSWORD_MIN_LENGTH = read_number_setting("PASSWORD_MIN_LENGTH")
 CURRENCY_LABEL = read_setting("CURRENCY_LABEL")
 SETUP_KEY = os.getenv("SUPERADMIN_SETUP_KEY")
 
-# Vercel serverless functions can write only to /tmp.
-# These paths are local defaults and are not required environment variables.
+# Vercel serverless storage
 if os.getenv("VERCEL"):
     LOG_FILE_PATH = "/tmp/shelfspace/logs/app.log"
     REPORT_FOLDER = "/tmp/shelfspace/reports"

@@ -1,7 +1,8 @@
+
 [project]
 name = "shelfspace-backend"
 version = "1.0.0"
-requires-python = ">=3.9"
+requires-python = ">=3.12"
 dependencies = [
   "fastapi",
   "pymongo",
@@ -11,4 +12,4 @@ dependencies = [
 ]
 
 [tool.vercel]
-entrypoint = "backend.main:app"
+entrypoint = "backend/main.py"
