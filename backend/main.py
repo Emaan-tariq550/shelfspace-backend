@@ -134,8 +134,10 @@ FRONTEND_ORIGINS = [
 ]
 FRONTEND_ORIGINS.extend([
     "https://frontend-ux18.vercel.app",
+    "https://frontend-ux18-o8ot01boo-emaan-tariq550s-projects.vercel.app",
     "https://shelfspace-frontend-jnsz-n1lp3gf9d-emaan-tariq550s-projects.vercel.app",
     "https://shelfspace-frontend-jnsz.vercel.app",
+     "https://frontend-ux18-afa5iemok-emaan-tariq550s-projects.vercel.app",
     "http://localhost:5173",
     "http://localhost:4173",
 ])
