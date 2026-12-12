@@ -15,6 +15,9 @@ import {
   ShieldCheck,
   Users,
   BookMarked,
+  BarChart3,
+  BookOpen,
+  CalendarCheck,
 } from "lucide-react";
 import api from "../services/api.js";
 import Navbar from "../components/Navbar.jsx";
@@ -24,48 +27,93 @@ import Reveal from "../components/Reveal.jsx";
 import "./landing.css";
 
 const painPoints = [
-  { icon: ClipboardList, text: "Keeping track of every physical copy and where it sits on the shelf." },
-  { icon: Clock, text: "Remembering due dates, renewals and late fines for every reader." },
-  { icon: Users, text: "Handling waiting lists fairly when a popular book is taken." },
-  { icon: Lock, text: "Giving each reader the right access to the right library." },
+  {
+    icon: ClipboardList,
+    text: "Keeping track of every book copy, its availability and shelf location.",
+  },
+  {
+    icon: Clock,
+    text: "Managing issue dates, returns, renewals and overdue fines.",
+  },
+  {
+    icon: Users,
+    text: "Handling reader accounts, reservations and borrowing requests.",
+  },
+  {
+    icon: Lock,
+    text: "Maintaining separate access, policies and records for each library.",
+  },
 ];
 
 const ideas = [
   {
     icon: Building2,
-    title: "Organized Library Operations",
-    text: "Books, copies, loans, reservations and fines live in one place, so librarians spend less time searching and more time helping.",
+    title: "Centralized Administration",
+    text: "Manage multiple libraries, librarians and users from one platform, while each library keeps its own books and rules.",
+  },
+  {
+    icon: ClipboardList,
+    title: "Inventory and Circulation",
+    text: "Track individual book copies, manage issue and return operations, handle reservations and record fines.",
+  },
+  {
+    icon: BarChart3,
+    title: "Reports and Oversight",
+    text: "Monitor library activity, user accounts, borrowing records and operational performance through organized dashboards.",
   },
   {
     icon: Network,
-    title: "Connected Readers and Libraries",
-    text: "Many libraries share one platform. Each library keeps its own books and its own borrowing rules.",
-  },
-  {
-    icon: Search,
-    title: "Smarter Book Management",
-    text: "Readers can search by title, author or ISBN, and get book suggestions based on their interests and borrowing history.",
+    title: "Connected Reader Services",
+    text: "Members and students can discover books, reserve available titles, track loans and receive recommendations.",
   },
 ];
 
 const steps = [
-  { title: "Discover a library", text: "Find the libraries that are open on ShelfSpace." },
-  { title: "Explore available books", text: "Search and filter books by title, author, ISBN or category." },
-  { title: "Borrow an available copy", text: "Pick a book and borrow a copy that is on the shelf right now." },
-  { title: "Reserve a book when permitted", text: "If every copy is taken, join the waiting line when the library allows reservations." },
-  { title: "Track loans and due dates", text: "See what you borrowed, when it is due, and renew it if the rules allow." },
-  { title: "Return books and settle fines", text: "Return the book to the librarian. If a fine applies, the payment is recorded and a receipt is available." },
+  {
+    title: "Set up libraries",
+    text: "The SuperAdmin creates libraries, manages their information and establishes library-specific policies.",
+  },
+  {
+    title: "Manage librarian access",
+    text: "Librarian applications are reviewed and approved before they can manage their assigned library.",
+  },
+  {
+    title: "Organize book inventory",
+    text: "Librarians add books, manage individual copies and keep availability records updated.",
+  },
+  {
+    title: "Handle daily circulation",
+    text: "Librarians issue books, process returns, manage renewals and keep borrowing records organized.",
+  },
+  {
+    title: "Manage reservations and fines",
+    text: "Track waiting lists, overdue books, applicable fines and recorded payments.",
+  },
+  {
+    title: "Monitor library activity",
+    text: "Use dashboards and reports to review library operations, accounts and platform activity.",
+  },
 ];
 
 const roles = [
   {
-    icon: GraduationCap,
-    title: "Student",
+    icon: ShieldCheck,
+    title: "SuperAdmin",
     points: [
-      "Registers with an institutional email",
-      "Uses one assigned library",
-      "Borrows, reserves and renews books",
-      "Chooses interests for recommendations",
+      "Creates and manages multiple libraries",
+      "Approves librarian applications",
+      "Controls library policies and student benefits",
+      "Monitors platform-wide activity and reports",
+    ],
+  },
+  {
+    icon: BookMarked,
+    title: "Librarian",
+    points: [
+      "Manages books and individual copies",
+      "Processes book issues and returns",
+      "Handles reservations and overdue records",
+      "Records fines and payment activity",
     ],
   },
   {
@@ -73,29 +121,19 @@ const roles = [
     title: "Member",
     points: [
       "Registers with a Gmail address",
-      "Can browse all active libraries",
-      "Follows each library's own rules",
+      "Browses active libraries",
+      "Searches and reserves books",
       "Tracks loans, fines and receipts",
     ],
   },
   {
-    icon: BookMarked,
-    title: "Librarian",
+    icon: GraduationCap,
+    title: "Student",
     points: [
-      "Manages books and copies of one library",
-      "Issues and returns books",
-      "Handles reservations",
-      "Records fine payments",
-    ],
-  },
-  {
-    icon: ShieldCheck,
-    title: "SuperAdmin",
-    points: [
-      "Creates and manages libraries",
-      "Approves librarian applications",
-      "Sets library policies and student benefits",
-      "Views reports for the whole platform",
+      "Registers with an institutional email",
+      "Uses an assigned educational library",
+      "Borrows, reserves and renews books",
+      "Gets access to configured student benefits",
     ],
   },
 ];
@@ -120,7 +158,9 @@ function LandingPage() {
       .get("/public/libraries")
       .then((response) => setLibraries(response.data.data))
       .catch(() =>
-        setError("We could not load the libraries right now. Please try again later.")
+        setError(
+          "We could not load the libraries right now. Please try again later."
+        )
       )
       .finally(() => setLoading(false));
   }, []);
@@ -140,17 +180,18 @@ function LandingPage() {
             <h1>Run every library from one place.</h1>
 
             <p>
-              Manage inventory, issue and return books, track fines and administer
-              multiple libraries, with reader services built in.
+              Manage library inventory, book circulation, reservations,
+              fines and multiple library operations through one connected
+              platform, with reader services built in.
             </p>
 
             <div className="hero-buttons">
-              <a href="#libraries" className="btn btn-gold btn-pill">
-                Explore ShelfSpace <ArrowRight size={18} />
+              <a href="#idea" className="btn btn-gold btn-pill">
+                Explore Features <ArrowRight size={18} />
               </a>
 
-              <a href="#story" className="btn btn-line-light btn-pill">
-                Discover Our Story
+              <a href="#libraries" className="btn btn-line-light btn-pill">
+                Explore Libraries
               </a>
             </div>
           </div>
@@ -161,6 +202,7 @@ function LandingPage() {
         </div>
       </section>
 
+      {/* Problem Section */}
       <section id="story" className="section">
         <div className="container split">
           <Reveal>
@@ -169,12 +211,17 @@ function LandingPage() {
 
           <Reveal delay={150}>
             <span className="eyebrow">The problem</span>
-            <h2 className="big-title">A library is more than shelves and books.</h2>
+
+            <h2 className="big-title">
+              Managing a library takes more than organizing books.
+            </h2>
 
             <p className="lead">
-              Behind every shelf there is quiet work. Someone has to know which copy is where,
-              who borrowed it, when it is due and who is waiting for it next. When this is done
-              in notebooks and separate tools, things are easy to lose.
+              Behind every library, there are daily operations that need
+              attention. Librarians manage book copies, borrowing records,
+              due dates, reservations and reader accounts. When these
+              activities are handled through notebooks and disconnected
+              tools, managing everything becomes difficult.
             </p>
 
             <ul className="pain-list">
@@ -189,16 +236,19 @@ function LandingPage() {
         </div>
       </section>
 
+      {/* Features Section */}
       <section id="idea" className="section section-soft">
         <div className="container">
           <Reveal>
             <div className="section-head center">
-              <span className="eyebrow">The idea</span>
-              <h2>What if everything worked together?</h2>
+              <span className="eyebrow">The solution</span>
+
+              <h2>Everything a library needs, connected.</h2>
 
               <p>
-                ShelfSpace is a connected multi-library management platform. It brings the
-                daily work of libraries and the needs of readers into one calm place.
+                ShelfSpace brings library administration, inventory,
+                circulation and reader services together in one
+                multi-library management platform.
               </p>
             </div>
           </Reveal>
@@ -220,13 +270,19 @@ function LandingPage() {
         </div>
       </section>
 
+      {/* Management Workflow */}
       <section id="how" className="section">
         <div className="container">
           <Reveal>
             <div className="section-head center">
-              <span className="eyebrow">The journey</span>
+              <span className="eyebrow">The workflow</span>
+
               <h2>How ShelfSpace works</h2>
-              <p>Follow a reader's path from finding a library to returning a book.</p>
+
+              <p>
+                From creating libraries to managing everyday operations,
+                ShelfSpace keeps the entire process connected.
+              </p>
             </div>
           </Reveal>
 
@@ -247,13 +303,19 @@ function LandingPage() {
         </div>
       </section>
 
+      {/* User Roles */}
       <section id="roles" className="section section-soft">
         <div className="container">
           <Reveal>
             <div className="section-head center">
-              <span className="eyebrow">Our people</span>
-              <h2>Built for different library roles</h2>
-              <p>Every person sees only what their role is allowed to do.</p>
+              <span className="eyebrow">Access and responsibilities</span>
+
+              <h2>One platform, different responsibilities.</h2>
+
+              <p>
+                Each role gets access to the tools and information
+                relevant to its responsibilities.
+              </p>
             </div>
           </Reveal>
 
@@ -279,13 +341,19 @@ function LandingPage() {
         </div>
       </section>
 
+      {/* Libraries */}
       <section id="libraries" className="section">
         <div className="container">
           <Reveal>
             <div className="section-head center">
-              <span className="eyebrow">Library discovery</span>
-              <h2>Find a library that feels like yours.</h2>
-              <p>These are the libraries that are active on ShelfSpace right now.</p>
+              <span className="eyebrow">Library directory</span>
+
+              <h2>Libraries connected through ShelfSpace.</h2>
+
+              <p>
+                Explore the libraries that are currently active on
+                the ShelfSpace platform.
+              </p>
             </div>
           </Reveal>
 
@@ -304,7 +372,10 @@ function LandingPage() {
           {!loading && !error && libraries.length > 0 && (
             <div className="library-grid">
               {libraries.map((library, index) => (
-                <Reveal key={library.library_id} delay={(index % 3) * 100}>
+                <Reveal
+                  key={library.library_id}
+                  delay={(index % 3) * 100}
+                >
                   <div className="card">
                     <span className="badge">{library.library_type}</span>
 
@@ -337,22 +408,24 @@ function LandingPage() {
         </div>
       </section>
 
+      {/* Final CTA */}
       <section className="section final-section">
         <div className="container">
           <Reveal>
             <div className="final-panel">
-              <span className="eyebrow">The final chapter</span>
+              <span className="eyebrow">Welcome to ShelfSpace</span>
 
-              <h2>Your next chapter starts here.</h2>
+              <h2>Bring your library operations together.</h2>
 
               <p>
-                Discover a more organized way to connect with books and libraries.
+                Explore a more organized way to manage libraries,
+                books and reader services.
               </p>
 
               <div className="final-buttons">
-                <Link to="/register/member" className="btn btn-primary btn-pill">
-                  Create an Account
-                </Link>
+                <a href="#libraries" className="btn btn-primary btn-pill">
+                  Explore Libraries
+                </a>
 
                 <Link to="/login" className="btn btn-outline btn-pill">
                   Sign In

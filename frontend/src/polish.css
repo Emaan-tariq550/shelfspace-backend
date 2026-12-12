@@ -199,3 +199,6 @@
 }
 .quick-link:hover { border-color: var(--gold); }
 .quick-link svg { flex-shrink: 0; color: var(--terracotta); }
+.page-actions {
+  margin-bottom: 12px;
+}
