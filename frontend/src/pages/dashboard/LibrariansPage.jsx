@@ -1,5 +1,11 @@
+
 import { useEffect, useState } from "react";
-import { listLibrarians, listLibraries, rejectLibrarian } from "../../services/adminService.js";
+import {
+  listLibrarians,
+  listLibraries,
+  approveLibrarian,
+  rejectLibrarian,
+} from "../../services/adminService.js";
 import { getErrorMessage } from "../../services/api.js";
 import DataTable from "../../components/DataTable.jsx";
 import StatusBadge from "../../components/StatusBadge.jsx";
@@ -8,8 +14,6 @@ import AssignLibraryModal from "../../components/AssignLibraryModal.jsx";
 import Loader from "../../components/Loader.jsx";
 import Alert from "../../components/Alert.jsx";
 
-// "pending" means the application is waiting for a SuperAdmin decision.
-// "unassigned" means approved, but no library yet (old accounts only).
 const FILTERS = [
   { key: "all", label: "All" },
   { key: "pending", label: "Pending" },
@@ -23,7 +27,6 @@ function needsLibrary(item) {
   return item.status === "active" && !item.library_id;
 }
 
-// SuperAdmin: approve (and assign a library in the same step) or reject applications.
 function LibrariansPage() {
   const [librarians, setLibrarians] = useState([]);
   const [libraries, setLibraries] = useState([]);
@@ -34,8 +37,8 @@ function LibrariansPage() {
   const [actionError, setActionError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
-  const [rejecting, setRejecting] = useState(null); // the librarian to reject
-  const [assignTo, setAssignTo] = useState(null); // { librarian, mode: "approve" | "assign" }
+  const [rejecting, setRejecting] = useState(null);
+  const [assignTo, setAssignTo] = useState(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -44,24 +47,30 @@ function LibrariansPage() {
     async function load() {
       setLoading(true);
       setError("");
+
       try {
-        // Libraries are loaded too, so we can show real library names.
         const [librarianResponse, libraryResponse] = await Promise.all([
           listLibrarians(),
           listLibraries(),
         ]);
+
         if (!cancelled) {
           setLibrarians(librarianResponse.data.data);
           setLibraries(libraryResponse.data.data);
         }
       } catch (err) {
-        if (!cancelled) setError(getErrorMessage(err));
+        if (!cancelled) {
+          setError(getErrorMessage(err));
+        }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     }
 
     load();
+
     return () => {
       cancelled = true;
     };
@@ -69,34 +78,55 @@ function LibrariansPage() {
 
   function libraryName(libraryId) {
     if (!libraryId) return "Not assigned";
-    const found = libraries.find((library) => library.library_id === libraryId);
+
+    const found = libraries.find(
+      (library) => library.library_id === libraryId
+    );
+
     return found ? found.name : libraryId;
   }
 
-  async function handleReject() {
+  async function handleApprove(item) {
     setBusy(true);
     setActionError("");
     setMessage("");
+
     try {
-      const response = await rejectLibrarian(rejecting.user_id);
-      setMessage(response.data.message + ": " + rejecting.name + ".");
-      setRejecting(null);
-      setReloadKey(reloadKey + 1);
+      const response = await approveLibrarian(item.user_id);
+
+      setMessage(response.data.message || "Librarian approved successfully.");
+      setFilter("active");
+      setReloadKey((previous) => previous + 1);
     } catch (err) {
-      setRejecting(null);
       setActionError(getErrorMessage(err));
     } finally {
       setBusy(false);
     }
   }
 
-  function handleAssigned(text, wasApproval) {
+  async function handleReject() {
+    setBusy(true);
+    setActionError("");
+    setMessage("");
+
+    try {
+      const response = await rejectLibrarian(rejecting.user_id);
+
+      setMessage(response.data.message + ": " + rejecting.name + ".");
+      setRejecting(null);
+      setReloadKey((previous) => previous + 1);
+    } catch (err) {
+      setActionError(getErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function handleAssigned(text) {
     setAssignTo(null);
     setActionError("");
     setMessage(text);
-    // After an approval we show the Approved tab, so the result is visible.
-    if (wasApproval) setFilter("active");
-    setReloadKey(reloadKey + 1);
+    setReloadKey((previous) => previous + 1);
   }
 
   function matchesFilter(item) {
@@ -106,7 +136,9 @@ function LibrariansPage() {
   }
 
   const shownLibrarians = librarians.filter(matchesFilter);
-  const pendingCount = librarians.filter((item) => item.status === "pending").length;
+  const pendingCount = librarians.filter(
+    (item) => item.status === "pending"
+  ).length;
   const unassignedCount = librarians.filter(needsLibrary).length;
 
   function tabCount(key) {
@@ -120,20 +152,25 @@ function LibrariansPage() {
     { key: "user_id", label: "Id" },
     { key: "name", label: "Name" },
     { key: "email", label: "Email" },
-    { key: "employee_id", label: "Employee id", render: (item) => item.employee_id || "-" },
-    { key: "phone", label: "Phone", render: (item) => item.phone || "-" },
-    { key: "status", label: "Status", render: (item) => <StatusBadge status={item.status} /> },
+    {
+      key: "employee_id",
+      label: "Employee id",
+      render: (item) => item.employee_id || "-",
+    },
+    {
+      key: "phone",
+      label: "Phone",
+      render: (item) => item.phone || "-",
+    },
+    {
+      key: "status",
+      label: "Status",
+      render: (item) => <StatusBadge status={item.status} />,
+    },
     {
       key: "library_id",
       label: "Library",
-      render: (item) => {
-        if (item.status === "pending") {
-          return item.requested_library_id
-            ? "Applied for: " + libraryName(item.requested_library_id)
-            : "Not chosen";
-        }
-        return libraryName(item.library_id);
-      },
+      render: (item) => libraryName(item.library_id),
     },
     {
       key: "actions",
@@ -144,26 +181,34 @@ function LibrariansPage() {
             <div className="row-actions">
               <button
                 className="btn btn-primary btn-small"
-                onClick={() => setAssignTo({ librarian: item, mode: "approve" })}
+                disabled={busy}
+                onClick={() => handleApprove(item)}
               >
                 Approve
               </button>
-              <button className="btn btn-outline btn-small" onClick={() => setRejecting(item)}>
+
+              <button
+                className="btn btn-outline btn-small"
+                disabled={busy}
+                onClick={() => setRejecting(item)}
+              >
                 Reject
               </button>
             </div>
           );
         }
+
         if (item.status === "active") {
           return (
             <button
               className="btn btn-outline btn-small"
-              onClick={() => setAssignTo({ librarian: item, mode: "assign" })}
+              onClick={() => setAssignTo(item)}
             >
               {item.library_id ? "Change library" : "Assign library"}
             </button>
           );
         }
+
         return <span className="muted small">-</span>;
       },
     },
@@ -172,9 +217,9 @@ function LibrariansPage() {
   return (
     <div>
       <h1 className="welcome">Manage Librarians</h1>
+
       <p className="welcome-sub">
-        Approve a librarian application and choose the library in one step. Each librarian works in
-        exactly one library.
+        Review applications first. Assign a library separately after approval.
       </p>
 
       {message && <Alert type="success">{message}</Alert>}
@@ -182,8 +227,11 @@ function LibrariansPage() {
 
       {!loading && !error && unassignedCount > 0 && filter !== "unassigned" && (
         <Alert type="info">
-          {unassignedCount} approved librarian(s) still have no library.{" "}
-          <button className="alert-link" onClick={() => setFilter("unassigned")}>
+          {unassignedCount} approved librarian(s) still need a library.{" "}
+          <button
+            className="alert-link"
+            onClick={() => setFilter("unassigned")}
+          >
             Show them
           </button>
         </Alert>
@@ -203,6 +251,7 @@ function LibrariansPage() {
       </div>
 
       {loading && <Loader text="Loading librarians..." />}
+
       {!loading && error && <Alert type="error">{error}</Alert>}
 
       {!loading && !error && (
@@ -232,9 +281,9 @@ function LibrariansPage() {
 
       {assignTo && (
         <AssignLibraryModal
-          librarian={assignTo.librarian}
+          librarian={assignTo}
           libraries={libraries}
-          mode={assignTo.mode}
+          mode="assign"
           onClose={() => setAssignTo(null)}
           onSaved={handleAssigned}
         />

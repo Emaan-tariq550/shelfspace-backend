@@ -133,6 +133,7 @@ FRONTEND_ORIGINS = [
     if origin.strip()
 ]
 FRONTEND_ORIGINS.extend([
+    "https://frontend-ux18.vercel.app",
     "https://shelfspace-frontend-jnsz-n1lp3gf9d-emaan-tariq550s-projects.vercel.app",
     "https://shelfspace-frontend-jnsz.vercel.app",
     "http://localhost:5173",
@@ -725,15 +726,10 @@ class Librarian(User):
             raise AppError("Your librarian application was rejected.", 403)
         super().check_account_status()
 
-    def approve(self, library_id):
-        # Approving and assigning happen together, so an approved librarian
-        # never waits without a library.
+    def approve(self):
         if self.get_status() != STATUS_PENDING:
             raise AppError("Only pending applications can be approved", 400)
-        if library_id is None or str(library_id).strip() == "":
-            raise AppError("Please choose a library for this librarian", 400)
         self.set_status(STATUS_ACTIVE)
-        self.__library_id = library_id
 
     def reject(self):
         if self.get_status() != STATUS_PENDING:
@@ -2118,7 +2114,6 @@ class LibrarianApplyRequest(BaseModel):
     email: str
     password: str
     employee_id: str
-    library_code: str
     phone: str = None
 
 
@@ -2491,212 +2486,30 @@ def apply_librarian(data: LibrarianApplyRequest):
     if not email.endswith(MEMBER_EMAIL_ENDING):
         raise AppError("Librarians must apply with a Gmail address", 400)
 
-    # The library code must belong to a real, active library.
-    library_code = clean_text(data.library_code, "Library code").upper()
-    library_doc = libraries_col.find_one({"library_code": library_code})
-    if library_doc is None:
-        raise AppError("Invalid library code. Please ask your library for the correct code.", 400)
-    library = make_library(library_doc)
-    if not library.is_active():
-        raise AppError("This library is not active right now", 400)
-
-    # library_id stays None until the SuperAdmin approves.
-    librarian = Librarian(get_next_id(PREFIX_USER), clean_text(data.name, "Name"), email,
-                          clean_phone(data.phone), make_password_hash(data.password), STATUS_PENDING, 0,
-                          None, clean_text(data.employee_id, "Employee ID"), library.get_library_id())
+    librarian = Librarian(
+        get_next_id(PREFIX_USER),
+        clean_text(data.name, "Name"),
+        email,
+        clean_phone(data.phone),
+        make_password_hash(data.password),
+        STATUS_PENDING,
+        0,
+        None,
+        clean_text(data.employee_id, "Employee ID"),
+        None
+    )
     librarian.save_new()
-    log_activity(librarian.get_user_id(), library.get_library_id(), "LIBRARIAN_APPLIED",
-                 "application is waiting for approval")
-    return {"message": "Application submitted. Please wait for SuperAdmin approval.",
-            "data": librarian.to_dict()}
+    log_activity(
+        librarian.get_user_id(),
+        "-",
+        "LIBRARIAN_APPLIED",
+        "Application is waiting for SuperAdmin approval"
+    )
+    return {
+        "message": "Application submitted. Please wait for SuperAdmin approval.",
+        "data": librarian.to_dict()
+    }
 
-
-@app.post("/auth/login")
-def login(data: LoginRequest):
-    doc = users_col.find_one({"email": data.email.strip().lower()})
-    if doc is None:
-        raise AppError("Incorrect email or password", 401)
-
-    user = make_user(doc)
-    user.login(data.password)
-    token = create_token(user)
-    log_activity(user.get_user_id(), library_of_user(user), "USER_LOGIN", "role " + user.get_role())
-    return {"message": "Login successful",
-            "data": {"token": token, "token_type": "bearer", "user": user.to_dict()}}
-
-
-@app.post("/auth/logout")
-def logout(current_user: User = Depends(get_current_user)):
-    current_user.logout()
-    current_user.save_changes()
-    log_activity(current_user.get_user_id(), library_of_user(current_user), "USER_LOGOUT", "")
-    return {"message": "Logged out successfully"}
-
-
-# 19. ROUTES - PROFILE, INTERESTS AND USER MANAGEMENT
-
-
-@app.get("/users/me")
-def get_my_profile(current_user: User = Depends(get_current_user)):
-    return {"data": current_user.to_dict()}
-
-
-@app.put("/users/me")
-def update_my_profile(data: ProfileUpdateRequest, current_user: User = Depends(get_current_user)):
-    current_user.update_profile(data.name, data.phone)
-    current_user.save_changes()
-    return {"message": "Profile updated", "data": current_user.to_dict()}
-
-
-@app.get("/categories")
-def list_categories(current_user: User = Depends(get_current_user)):
-    # Real categories from the books the user can see. A new user picks interests from this list.
-    allowed_ids = []
-    for library in current_user.get_accessible_libraries():
-        allowed_ids.append(library.get_library_id())
-
-    found = {}          # lower-case name -> first spelling we saw
-    for category in books_col.distinct("category", {"library_id": {"$in": allowed_ids}, "status": BOOK_ACTIVE}):
-        if category.lower() not in found:
-            found[category.lower()] = category
-    names = []
-    for key in sorted(found.keys()):
-        names.append(found[key])
-    return {"data": names}
-
-
-@app.put("/users/me/interests")
-def save_my_interests(data: InterestsRequest, current_user: User = Depends(get_current_user)):
-    need_reader(current_user)
-    unique_interests = set()                       # a set removes repeated interests
-    for item in data.interests:
-        unique_interests.add(clean_text(item, "Interest").lower())
-    interests = sorted(unique_interests)
-
-    user_id = current_user.get_user_id()
-    user_preferences_col.update_one(
-        {"user_id": user_id},
-        {"$set": {"user_id": user_id, "interests": interests, "updated_date": now_time()}},
-        upsert=True)
-    return {"message": "Interests saved", "data": interests}
-
-
-@app.get("/users/me/interests")
-def get_my_interests(current_user: User = Depends(get_current_user)):
-    need_reader(current_user)
-    return {"data": load_interests(current_user.get_user_id())}
-
-
-@app.get("/users")
-def list_users(role: str = None, current_user: User = Depends(get_current_user)):
-    need_role(current_user, ROLE_SUPERADMIN)
-    query = {}
-    if role is not None:
-        query["role"] = role
-    users = []
-    for doc in users_col.find(query).sort("user_id", ASCENDING):
-        users.append(make_user(doc).to_dict())
-    return {"data": users}
-
-
-@app.patch("/users/{user_id}/status")
-def change_user_status(user_id: str, data: UserStatusRequest, current_user: User = Depends(get_current_user)):
-    need_role(current_user, ROLE_SUPERADMIN)
-    if data.status != STATUS_ACTIVE and data.status != STATUS_INACTIVE:
-        raise AppError("Status must be 'active' or 'inactive'", 400)
-    if user_id == current_user.get_user_id():
-        raise AppError("You cannot change your own status", 400)
-
-    user = find_user(user_id)
-    if user.get_role() == ROLE_SUPERADMIN:
-        raise AppError("A SuperAdmin account cannot be changed here", 400)
-    if user.get_role() == ROLE_LIBRARIAN and user.get_status() in [STATUS_PENDING, STATUS_REJECTED]:
-        raise AppError("Use the approve or reject routes for librarian applications", 400)
-
-    user.set_status(data.status)
-    user.save_changes()
-    log_activity(current_user.get_user_id(), library_of_user(user), "USER_STATUS_CHANGED",
-                 user_id + " is now " + data.status)
-    return {"message": "User status updated", "data": user.to_dict()}
-
-
-# 20. ROUTES - LIBRARIES
-
-@app.get("/public/libraries")
-def list_public_libraries(library_type: str = None):
-    # No login needed. The Student registration form uses ?library_type=educational
-    query = {"status": STATUS_ACTIVE}
-    if library_type is not None:
-        query["library_type"] = library_type
-    libraries = []
-    for doc in libraries_col.find(query).sort("name", ASCENDING):
-        libraries.append(make_library(doc).to_dict())
-    return {"data": libraries}
-
-
-@app.post("/libraries")
-def create_library(data: LibraryCreateRequest, current_user: User = Depends(get_current_user)):
-    need_role(current_user, ROLE_SUPERADMIN)
-    library = Library(get_next_id(PREFIX_LIBRARY), data.library_code, data.name, data.library_type,
-                      data.street, data.city, data.phone, STATUS_ACTIVE)
-    library.save_new()
-    log_activity(current_user.get_user_id(), library.get_library_id(), "LIBRARY_CREATED", "")
-    return {"message": "Library created", "data": library.to_dict()}
-
-
-@app.get("/libraries")
-def list_my_libraries(current_user: User = Depends(get_current_user)):
-    # POLYMORPHISM: same call, different answer for each role.
-    libraries = []
-    for library in current_user.get_accessible_libraries():
-        libraries.append(library.to_dict())
-    return {"data": libraries}
-
-
-@app.get("/libraries/{library_id}")
-def get_library(library_id: str, include_books: bool = False, current_user: User = Depends(get_current_user)):
-    if not current_user.can_access_library(library_id):
-        raise AppError("You do not have access to this library", 403)
-
-    library = find_library(library_id)
-    show_librarians = current_user.get_role() == ROLE_SUPERADMIN
-    if show_librarians:
-        for doc in users_col.find({"role": ROLE_LIBRARIAN, "library_id": library_id}):
-            library.add_librarian(make_user(doc))      # AGGREGATION in action
-    if include_books:
-        for doc in books_col.find({"library_id": library_id, "status": BOOK_ACTIVE}).sort("title", ASCENDING):
-            library.add_book(make_book(doc))           # AGGREGATION in action
-    return {"data": library.to_dict(show_librarians, include_books)}
-
-
-@app.put("/libraries/{library_id}")
-def update_library(library_id: str, data: LibraryUpdateRequest, current_user: User = Depends(get_current_user)):
-    need_role(current_user, ROLE_SUPERADMIN)
-    library = find_library(library_id)
-    library.update_details(data.name, data.library_type, data.street, data.city, data.phone)
-    library.save_changes()
-    log_activity(current_user.get_user_id(), library_id, "LIBRARY_UPDATED", "")
-    return {"message": "Library updated", "data": library.to_dict()}
-
-
-@app.post("/libraries/{library_id}/activate")
-def activate_library(library_id: str, current_user: User = Depends(get_current_user)):
-    need_role(current_user, ROLE_SUPERADMIN)
-    library = find_library(library_id)
-    library.activate()
-    library.save_changes()
-    log_activity(current_user.get_user_id(), library_id, "LIBRARY_ACTIVATED", "")
-    return {"message": "Library activated", "data": library.to_dict()}
-
-
-@app.post("/libraries/{library_id}/deactivate")
-def deactivate_library(library_id: str, current_user: User = Depends(get_current_user)):
-    need_role(current_user, ROLE_SUPERADMIN)
-    library = find_library(library_id)
-    library.deactivate()
-    library.save_changes()
-    log_activity(current_user.get_user_id(), library_id, "LIBRARY_DEACTIVATED", "")
-    return {"message": "Library deactivated", "data": library.to_dict()}
 
 # 21. ROUTES - LIBRARIAN MANAGEMENT (SuperAdmin only)
 
@@ -2719,32 +2532,28 @@ def list_pending_librarians(current_user: User = Depends(get_current_user)):
 
 
 @app.post("/librarians/{user_id}/approve")
-def approve_librarian(user_id: str, data: ApproveLibrarianRequest = None,
-                      current_user: User = Depends(get_current_user)):
+def approve_librarian(
+    user_id: str,
+    current_user: User = Depends(get_current_user)
+):
     need_role(current_user, ROLE_SUPERADMIN)
+
     librarian = find_librarian(user_id)
 
-    # Use the library chosen by the SuperAdmin. If none was chosen,
-    # use the library the librarian applied for.
-    chosen_id = None
-    if data is not None and data.library_id is not None and data.library_id.strip() != "":
-        chosen_id = data.library_id.strip()
-    else:
-        chosen_id = librarian.get_requested_library_id()
-    if chosen_id is None:
-        raise AppError("Please choose a library for this librarian", 400)
-
-    library = find_library(chosen_id)
-    if not library.is_active():
-        raise AppError("This library is not active. Activate it first or choose another library.", 400)
-
-    librarian.approve(library.get_library_id())
+    librarian.approve()
     librarian.save_changes()
-    log_activity(current_user.get_user_id(), library.get_library_id(), "LIBRARIAN_APPROVED",
-                 user_id + " assigned to " + library.get_library_id())
-    return {"message": "Librarian approved and assigned to " + library.get_library_id(),
-            "data": librarian.to_dict()}
 
+    log_activity(
+        current_user.get_user_id(),
+        "-",
+        "LIBRARIAN_APPROVED",
+        user_id
+    )
+
+    return {
+        "message": "Librarian approved successfully",
+        "data": librarian.to_dict()
+    }
 
 @app.post("/librarians/{user_id}/reject")
 def reject_librarian(user_id: str, current_user: User = Depends(get_current_user)):

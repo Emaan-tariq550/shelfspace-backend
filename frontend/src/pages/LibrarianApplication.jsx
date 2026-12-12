@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Clock } from "lucide-react";
@@ -14,10 +15,10 @@ function LibrarianApplication() {
     email: "",
     phone: "",
     employee_id: "",
-    library_code: "",
     password: "",
     confirmPassword: "",
   });
+
   const [errors, setErrors] = useState({});
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -33,6 +34,7 @@ function LibrarianApplication() {
     if (form.name.trim() === "") {
       newErrors.name = "Name is required";
     }
+
     if (form.email.trim() === "") {
       newErrors.email = "Email is required";
     } else if (!isValidEmail(form.email.trim())) {
@@ -40,29 +42,34 @@ function LibrarianApplication() {
     } else if (!form.email.trim().toLowerCase().endsWith("@gmail.com")) {
       newErrors.email = "Librarians must use a Gmail address";
     }
+
     if (form.phone.trim() !== "" && !isValidPhone(form.phone.trim())) {
-      newErrors.phone = "Use at least 7 digits. Only digits, +, - and spaces are allowed";
+      newErrors.phone = "Enter a valid phone number";
     }
+
     if (form.employee_id.trim() === "") {
       newErrors.employee_id = "Employee ID is required";
     }
-    if (form.library_code.trim() === "") {
-      newErrors.library_code = "Library code is required";
-    }
+
     if (form.password.length < MIN_PASSWORD_LENGTH) {
-      newErrors.password = "Password must be at least " + MIN_PASSWORD_LENGTH + " characters";
+      newErrors.password =
+        "Password must be at least " + MIN_PASSWORD_LENGTH + " characters";
     }
+
     if (form.confirmPassword !== form.password) {
       newErrors.confirmPassword = "Passwords do not match";
     }
+
     return newErrors;
   }
 
   async function handleSubmit(event) {
     event.preventDefault();
+
     const newErrors = validate();
     setErrors(newErrors);
     setError("");
+
     if (Object.keys(newErrors).length > 0) return;
 
     const data = {
@@ -70,13 +77,14 @@ function LibrarianApplication() {
       email: form.email.trim(),
       password: form.password,
       employee_id: form.employee_id.trim(),
-      library_code: form.library_code.trim().toUpperCase(),
     };
+
     if (form.phone.trim() !== "") {
       data.phone = form.phone.trim();
     }
 
     setLoading(true);
+
     try {
       await applyLibrarian(data);
       setSubmitted(true);
@@ -94,9 +102,12 @@ function LibrarianApplication() {
           <Clock size={40} />
           <h3>Waiting for approval</h3>
           <p>
-            A SuperAdmin will review your application for the library you chose. You can sign
-            in after your application is approved, and you will start in that library.
+            Your application has been submitted successfully.
+            A SuperAdmin will review your application.
+            You can sign in after your application is approved
+            and a library is assigned to you.
           </p>
+
           <Link to="/" className="btn btn-primary btn-pill">
             Back to Home
           </Link>
@@ -106,32 +117,53 @@ function LibrarianApplication() {
   }
 
   return (
-    <AuthLayout title="Apply as a Librarian" subtitle="Send your application. A SuperAdmin will review it.">
+    <AuthLayout
+      title="Apply as a Librarian"
+      subtitle="Send your application. A SuperAdmin will review it."
+    >
       {error && <Alert type="error">{error}</Alert>}
 
       <form onSubmit={handleSubmit} noValidate>
         <Field label="Full name" error={errors.name}>
-          <input name="name" value={form.name} onChange={handleChange} />
+          <input
+            name="name"
+            value={form.name}
+            onChange={handleChange}
+          />
         </Field>
 
         <Field label="Email" error={errors.email}>
-          <input type="email" name="email" value={form.email} onChange={handleChange} />
+          <input
+            type="email"
+            name="email"
+            value={form.email}
+            onChange={handleChange}
+          />
         </Field>
 
         <Field label="Phone (optional)" error={errors.phone}>
-          <input name="phone" value={form.phone} onChange={handleChange} />
+          <input
+            name="phone"
+            value={form.phone}
+            onChange={handleChange}
+          />
         </Field>
 
         <Field label="Employee ID" error={errors.employee_id}>
-          <input name="employee_id" value={form.employee_id} onChange={handleChange} />
-        </Field>
-
-        <Field label="Library code (for example EDU-1234)" error={errors.library_code}>
-          <input name="library_code" value={form.library_code} onChange={handleChange} />
+          <input
+            name="employee_id"
+            value={form.employee_id}
+            onChange={handleChange}
+          />
         </Field>
 
         <Field label="Password" error={errors.password}>
-          <input type="password" name="password" value={form.password} onChange={handleChange} />
+          <input
+            type="password"
+            name="password"
+            value={form.password}
+            onChange={handleChange}
+          />
         </Field>
 
         <Field label="Confirm password" error={errors.confirmPassword}>
@@ -143,7 +175,11 @@ function LibrarianApplication() {
           />
         </Field>
 
-        <button type="submit" className="btn btn-primary full" disabled={loading}>
+        <button
+          type="submit"
+          className="btn btn-primary full"
+          disabled={loading}
+        >
           {loading ? "Sending..." : "Send Application"}
         </button>
       </form>
