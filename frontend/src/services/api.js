@@ -2,7 +2,7 @@ import axios from "axios";
 
 const API_URL = (
   import.meta.env.VITE_API_URL ||
-  "https://shelfspace-backend-cdet-q261t3mbg-emaan-tariq550s-projects.vercel.app"
+  "https://shelfspace-backend-l2gh.vercel.app"
 ).replace(/\/+$/, "");
 
 const api = axios.create({

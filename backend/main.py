@@ -2271,6 +2271,8 @@ def health_check():
 app.add_middleware(
     CORSMiddleware,
     allow_origins=FRONTEND_ORIGINS,
+    # Every new Vercel deployment gets a new URL, so match the whole project.
+    allow_origin_regex=r"https://(frontend-ux18|shelfspace-frontend-jnsz)(-[a-z0-9]+-emaan-tariq550s-projects)?\.vercel\.app",
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -2543,6 +2545,179 @@ def apply_librarian(data: LibrarianApplyRequest):
         "data": librarian.to_dict()
     }
 
+
+@app.post("/auth/logout")
+def logout(current_user: User = Depends(get_current_user)):
+    current_user.logout()
+    current_user.save_changes()
+    log_activity(current_user.get_user_id(), library_of_user(current_user), "USER_LOGOUT", "")
+    return {"message": "Logged out successfully"}
+
+
+# 19. ROUTES - PROFILE, INTERESTS AND USER MANAGEMENT
+
+
+@app.get("/users/me")
+def get_my_profile(current_user: User = Depends(get_current_user)):
+    return {"data": current_user.to_dict()}
+
+
+@app.put("/users/me")
+def update_my_profile(data: ProfileUpdateRequest, current_user: User = Depends(get_current_user)):
+    current_user.update_profile(data.name, data.phone)
+    current_user.save_changes()
+    return {"message": "Profile updated", "data": current_user.to_dict()}
+
+
+@app.get("/categories")
+def list_categories(current_user: User = Depends(get_current_user)):
+    # Real categories from the books the user can see. A new user picks interests from this list.
+    allowed_ids = []
+    for library in current_user.get_accessible_libraries():
+        allowed_ids.append(library.get_library_id())
+
+    found = {}          # lower-case name -> first spelling we saw
+    for category in books_col.distinct("category", {"library_id": {"$in": allowed_ids}, "status": BOOK_ACTIVE}):
+        if category.lower() not in found:
+            found[category.lower()] = category
+    names = []
+    for key in sorted(found.keys()):
+        names.append(found[key])
+    return {"data": names}
+
+
+@app.put("/users/me/interests")
+def save_my_interests(data: InterestsRequest, current_user: User = Depends(get_current_user)):
+    need_reader(current_user)
+    unique_interests = set()                       # a set removes repeated interests
+    for item in data.interests:
+        unique_interests.add(clean_text(item, "Interest").lower())
+    interests = sorted(unique_interests)
+
+    user_id = current_user.get_user_id()
+    user_preferences_col.update_one(
+        {"user_id": user_id},
+        {"$set": {"user_id": user_id, "interests": interests, "updated_date": now_time()}},
+        upsert=True)
+    return {"message": "Interests saved", "data": interests}
+
+
+@app.get("/users/me/interests")
+def get_my_interests(current_user: User = Depends(get_current_user)):
+    need_reader(current_user)
+    return {"data": load_interests(current_user.get_user_id())}
+
+
+@app.get("/users")
+def list_users(role: str = None, current_user: User = Depends(get_current_user)):
+    need_role(current_user, ROLE_SUPERADMIN)
+    query = {}
+    if role is not None:
+        query["role"] = role
+    users = []
+    for doc in users_col.find(query).sort("user_id", ASCENDING):
+        users.append(make_user(doc).to_dict())
+    return {"data": users}
+
+
+@app.patch("/users/{user_id}/status")
+def change_user_status(user_id: str, data: UserStatusRequest, current_user: User = Depends(get_current_user)):
+    need_role(current_user, ROLE_SUPERADMIN)
+    if data.status != STATUS_ACTIVE and data.status != STATUS_INACTIVE:
+        raise AppError("Status must be 'active' or 'inactive'", 400)
+    if user_id == current_user.get_user_id():
+        raise AppError("You cannot change your own status", 400)
+
+    user = find_user(user_id)
+    if user.get_role() == ROLE_SUPERADMIN:
+        raise AppError("A SuperAdmin account cannot be changed here", 400)
+    if user.get_role() == ROLE_LIBRARIAN and user.get_status() in [STATUS_PENDING, STATUS_REJECTED]:
+        raise AppError("Use the approve or reject routes for librarian applications", 400)
+
+    user.set_status(data.status)
+    user.save_changes()
+    log_activity(current_user.get_user_id(), library_of_user(user), "USER_STATUS_CHANGED",
+                 user_id + " is now " + data.status)
+    return {"message": "User status updated", "data": user.to_dict()}
+
+
+# 20. ROUTES - LIBRARIES
+
+@app.get("/public/libraries")
+def list_public_libraries(library_type: str = None):
+    # No login needed. The Student registration form uses ?library_type=educational
+    query = {"status": STATUS_ACTIVE}
+    if library_type is not None:
+        query["library_type"] = library_type
+    libraries = []
+    for doc in libraries_col.find(query).sort("name", ASCENDING):
+        libraries.append(make_library(doc).to_dict())
+    return {"data": libraries}
+
+
+@app.post("/libraries")
+def create_library(data: LibraryCreateRequest, current_user: User = Depends(get_current_user)):
+    need_role(current_user, ROLE_SUPERADMIN)
+    library = Library(get_next_id(PREFIX_LIBRARY), data.library_code, data.name, data.library_type,
+                      data.street, data.city, data.phone, STATUS_ACTIVE)
+    library.save_new()
+    log_activity(current_user.get_user_id(), library.get_library_id(), "LIBRARY_CREATED", "")
+    return {"message": "Library created", "data": library.to_dict()}
+
+
+@app.get("/libraries")
+def list_my_libraries(current_user: User = Depends(get_current_user)):
+    # POLYMORPHISM: same call, different answer for each role.
+    libraries = []
+    for library in current_user.get_accessible_libraries():
+        libraries.append(library.to_dict())
+    return {"data": libraries}
+
+
+@app.get("/libraries/{library_id}")
+def get_library(library_id: str, include_books: bool = False, current_user: User = Depends(get_current_user)):
+    if not current_user.can_access_library(library_id):
+        raise AppError("You do not have access to this library", 403)
+
+    library = find_library(library_id)
+    show_librarians = current_user.get_role() == ROLE_SUPERADMIN
+    if show_librarians:
+        for doc in users_col.find({"role": ROLE_LIBRARIAN, "library_id": library_id}):
+            library.add_librarian(make_user(doc))      # AGGREGATION in action
+    if include_books:
+        for doc in books_col.find({"library_id": library_id, "status": BOOK_ACTIVE}).sort("title", ASCENDING):
+            library.add_book(make_book(doc))           # AGGREGATION in action
+    return {"data": library.to_dict(show_librarians, include_books)}
+
+
+@app.put("/libraries/{library_id}")
+def update_library(library_id: str, data: LibraryUpdateRequest, current_user: User = Depends(get_current_user)):
+    need_role(current_user, ROLE_SUPERADMIN)
+    library = find_library(library_id)
+    library.update_details(data.name, data.library_type, data.street, data.city, data.phone)
+    library.save_changes()
+    log_activity(current_user.get_user_id(), library_id, "LIBRARY_UPDATED", "")
+    return {"message": "Library updated", "data": library.to_dict()}
+
+
+@app.post("/libraries/{library_id}/activate")
+def activate_library(library_id: str, current_user: User = Depends(get_current_user)):
+    need_role(current_user, ROLE_SUPERADMIN)
+    library = find_library(library_id)
+    library.activate()
+    library.save_changes()
+    log_activity(current_user.get_user_id(), library_id, "LIBRARY_ACTIVATED", "")
+    return {"message": "Library activated", "data": library.to_dict()}
+
+
+@app.post("/libraries/{library_id}/deactivate")
+def deactivate_library(library_id: str, current_user: User = Depends(get_current_user)):
+    need_role(current_user, ROLE_SUPERADMIN)
+    library = find_library(library_id)
+    library.deactivate()
+    library.save_changes()
+    log_activity(current_user.get_user_id(), library_id, "LIBRARY_DEACTIVATED", "")
+    return {"message": "Library deactivated", "data": library.to_dict()}
 
 # 21. ROUTES - LIBRARIAN MANAGEMENT (SuperAdmin only)
 
