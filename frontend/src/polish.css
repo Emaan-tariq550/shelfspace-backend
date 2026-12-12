@@ -1,0 +1,65 @@
+/* ---------- accessibility and small-screen polish ---------- */
+
+/* Clear focus ring for keyboard users (Tab key). Mouse clicks are not affected. */
+:focus-visible {
+  outline: 2px solid var(--terracotta);
+  outline-offset: 2px;
+}
+
+/* A wide table must never make the whole page scroll sideways. */
+.dash-main {
+  min-width: 0;
+}
+
+.table-wrap {
+  max-width: 100%;
+}
+
+@media (max-width: 700px) {
+  /* Comfortable touch targets */
+  .btn {
+    min-height: 44px;
+  }
+
+  .btn.btn-small {
+    min-height: 36px;
+  }
+
+  /* Popup buttons: full width, main action on top */
+  .modal-backdrop {
+    padding: 12px;
+  }
+
+  .modal {
+    padding: 20px;
+  }
+
+  .modal-actions {
+    flex-direction: column-reverse;
+  }
+
+  .modal-actions .btn {
+    width: 100%;
+  }
+
+  /* Page action button and filter buttons */
+  .page-actions .btn {
+    width: 100%;
+  }
+
+  .toolbar .btn {
+    flex: 1;
+  }
+
+  /* Filter tabs scroll sideways instead of making many rows */
+  .tab-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .tab {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+}

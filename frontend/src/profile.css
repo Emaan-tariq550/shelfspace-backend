@@ -1,0 +1,32 @@
+/* ----------  profile and interests ---------- */
+
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 18px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-soft);
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  transition: all 0.2s;
+}
+
+.chip:hover {
+  color: var(--text);
+}
+
+.chip.selected {
+  color: var(--on-primary);
+  background: var(--primary);
+  border-color: var(--primary);
+}

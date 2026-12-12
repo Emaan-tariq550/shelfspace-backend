@@ -1,0 +1,64 @@
+/* ----------  loans, reservations, issue book ---------- */
+
+.tab-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.tab {
+  padding: 8px 18px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-soft);
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  transition: all 0.2s;
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tab.active {
+  color: var(--on-primary);
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.row-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.btn-small {
+  padding: 6px 14px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.detail-list.wide li {
+  max-width: none;
+}
+
+.form-panel {
+  max-width: 560px;
+}
+
+.alert-link {
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.action-row .muted {
+  align-self: center;
+}
+
+@media (max-width: 700px) {
+  .tab {
+    padding: 7px 14px;
+  }
+}

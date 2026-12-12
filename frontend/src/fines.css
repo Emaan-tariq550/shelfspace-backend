@@ -1,0 +1,45 @@
+/* ---------- fines, payments, receipts ---------- */
+
+.alert-with-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.page-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 16px;
+}
+
+.hint {
+  margin: -4px 0 16px;
+  font-size: 13px;
+  color: var(--text-soft);
+}
+
+.modal-subtitle {
+  margin: 20px 0 8px;
+  font-size: 16px;
+}
+
+.payment-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.payment-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.payment-list li:last-child {
+  border-bottom: none;
+}
