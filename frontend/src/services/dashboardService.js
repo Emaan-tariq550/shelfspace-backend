@@ -35,3 +35,6 @@ export function fetchPlatformSummary() {
 export function fetchPendingLibrarians() {
   return api.get("/librarians/pending");
 }
+export function fetchLibrarySummary() {
+  return api.get("/reports/library-summary");
+}

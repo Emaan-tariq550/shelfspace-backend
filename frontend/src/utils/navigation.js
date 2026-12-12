@@ -1,3 +1,4 @@
+
 import {
   LayoutDashboard,
   BookOpen,
@@ -34,34 +35,141 @@ function readerLinks(base) {
 
 function librarianLinks() {
   const base = "/librarian";
+
   return [
-    { label: "Overview", path: base, icon: LayoutDashboard },
-    { label: "Manage Books", path: base + "/books", icon: BookOpen },
-    { label: "Issue Books", path: base + "/issue", icon: ArrowRightLeft },
-    { label: "Manage Loans", path: base + "/loans", icon: BookMarked },
-    { label: "Manage Reservations", path: base + "/reservations", icon: CalendarClock },
-    { label: "Manage Fines", path: base + "/fines", icon: Wallet },
-    { label: "Record Payments", path: base + "/payments", icon: Receipt },
-    { label: "Library Policy", path: base + "/policy", icon: ScrollText },
-    { label: "Reports", path: base + "/reports", icon: FileText },
-    { label: "Activity Log", path: base + "/logs", icon: History },
-    { label: "Profile", path: base + "/profile", icon: User },
+    {
+      group: "Overview",
+      label: "Dashboard",
+      path: base,
+      icon: LayoutDashboard,
+    },
+    {
+      group: "Library Operations",
+      label: "Books & Inventory",
+      path: base + "/books",
+      icon: BookOpen,
+    },
+    {
+      group: "Library Operations",
+      label: "Issue Books",
+      path: base + "/issue",
+      icon: ArrowRightLeft,
+    },
+    {
+      group: "Library Operations",
+      label: "Loans & Returns",
+      path: base + "/loans",
+      icon: BookMarked,
+    },
+    {
+      group: "Library Operations",
+      label: "Reservations",
+      path: base + "/reservations",
+      icon: CalendarClock,
+    },
+    {
+      group: "Finance",
+      label: "Fines",
+      path: base + "/fines",
+      icon: Wallet,
+    },
+    {
+      group: "Finance",
+      label: "Payments",
+      path: base + "/payments",
+      icon: Receipt,
+    },
+    {
+      group: "Management",
+      label: "Library Policies",
+      path: base + "/policy",
+      icon: ScrollText,
+    },
+    {
+      group: "Management",
+      label: "Reports",
+      path: base + "/reports",
+      icon: FileText,
+    },
+    {
+      group: "Management",
+      label: "Activity Logs",
+      path: base + "/logs",
+      icon: History,
+    },
+    {
+      group: "Account",
+      label: "Profile",
+      path: base + "/profile",
+      icon: User,
+    },
   ];
 }
 
 function adminLinks() {
   const base = "/superadmin";
+
   return [
-    { label: "Overview", path: base, icon: LayoutDashboard },
-    { label: "Libraries", path: base + "/libraries", icon: Library },
-    { label: "Users", path: base + "/users", icon: Users },
-    { label: "Librarians", path: base + "/librarians", icon: UserCheck },
-    { label: "Library Policies", path: base + "/policies", icon: ScrollText },
-    { label: "Student Benefits", path: base + "/benefits", icon: GraduationCap },
-    { label: "Recommendation Settings", path: base + "/recommendation-settings", icon: SlidersHorizontal },
-    { label: "Reports", path: base + "/reports", icon: FileText },
-    { label: "Activity Log", path: base + "/logs", icon: History },
-    { label: "Profile", path: base + "/profile", icon: User },
+    {
+      group: "Overview",
+      label: "Platform Dashboard",
+      path: base,
+      icon: LayoutDashboard,
+    },
+    {
+      group: "Platform Management",
+      label: "Libraries",
+      path: base + "/libraries",
+      icon: Library,
+    },
+    {
+      group: "Platform Management",
+      label: "Users",
+      path: base + "/users",
+      icon: Users,
+    },
+    {
+      group: "Platform Management",
+      label: "Librarians",
+      path: base + "/librarians",
+      icon: UserCheck,
+    },
+    {
+      group: "Configuration",
+      label: "Library Policies",
+      path: base + "/policies",
+      icon: ScrollText,
+    },
+    {
+      group: "Configuration",
+      label: "Student Benefits",
+      path: base + "/benefits",
+      icon: GraduationCap,
+    },
+    {
+      group: "Configuration",
+      label: "Recommendation Settings",
+      path: base + "/recommendation-settings",
+      icon: SlidersHorizontal,
+    },
+    {
+      group: "Monitoring",
+      label: "Reports",
+      path: base + "/reports",
+      icon: FileText,
+    },
+    {
+      group: "Monitoring",
+      label: "Activity Logs",
+      path: base + "/logs",
+      icon: History,
+    },
+    {
+      group: "Account",
+      label: "Profile",
+      path: base + "/profile",
+      icon: User,
+    },
   ];
 }
 
@@ -70,19 +178,29 @@ export function getNavLinks(role) {
   if (role === "Member") return readerLinks("/member");
   if (role === "Librarian") return librarianLinks();
   if (role === "SuperAdmin") return adminLinks();
+
   return [];
 }
 
 export function findNavItem(role, pathname) {
-  const cleanPath = pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
+  const cleanPath =
+    pathname.length > 1
+      ? pathname.replace(/\/$/, "")
+      : pathname;
+
   const links = getNavLinks(role);
 
-  const exact = links.find((link) => link.path === cleanPath);
+  const exact = links.find(
+    (link) => link.path === cleanPath
+  );
+
   if (exact) return exact;
 
-  // Sub pages like /librarian/books/BOK-00001 belong to their parent link.
-  // Overview (the base path) is skipped, otherwise every page would match it.
+  // Match nested pages with their parent navigation item.
+  // Skip the base dashboard route.
   return links.find(
-    (link) => link.path.split("/").length > 2 && cleanPath.startsWith(link.path + "/")
+    (link) =>
+      link.path.split("/").length > 2 &&
+      cleanPath.startsWith(link.path + "/")
   );
 }
